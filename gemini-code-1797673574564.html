@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Order Medicines</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: linear-gradient(135deg, #f0fdfa 0%, #eff6ff 100%); }
+    .grad-header { background: linear-gradient(135deg, #078c80 0%, #0d9488 50%, #0284c7 100%); }
+  </style>
+</head>
+<body class="min-h-screen pb-10 text-slate-800">
+
+  <header class="grad-header text-white p-5 rounded-b-3xl shadow-lg">
+    <div class="max-w-lg mx-auto flex items-center gap-3">
+      <img src="logo.png" alt="Logo" onerror="this.style.display='none'" class="w-12 h-12 rounded-2xl bg-white p-1.5 object-contain shadow-md">
+      <div>
+        <h1 class="text-base font-extrabold">NEURO FOUNDATION HOSPITAL</h1>
+        <p class="text-xs text-teal-100 font-semibold">Pharmacy Medicine Home Delivery</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="p-4 max-w-lg mx-auto -mt-3">
+    <div id="orderCard" class="bg-white rounded-3xl shadow-xl p-6">
+      <h2 class="text-lg font-extrabold text-slate-800 mb-1">Place Medicine Order</h2>
+      <p class="text-xs text-slate-400 font-semibold mb-4">Fill details below to receive live WhatsApp updates.</p>
+
+      <form onsubmit="handleSelfOrder(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <input type="text" id="nfNumber" placeholder="NF ID (Optional)" class="w-full border-2 p-3 rounded-2xl font-bold uppercase text-sm">
+          <input type="number" id="daysOfMeds" placeholder="Days of Meds *" min="1" class="w-full border-2 p-3 rounded-2xl font-bold bg-teal-50 text-sm" required>
+        </div>
+        <input type="text" id="patientName" placeholder="Patient Full Name *" class="w-full border-2 p-3 rounded-2xl font-bold text-sm" required>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input type="tel" id="mobile" placeholder="WhatsApp Mobile *" pattern="[0-9]{10,12}" class="w-full border-2 p-3 rounded-2xl font-bold text-sm" required>
+          <input type="tel" id="altMobile" placeholder="Alternate Mobile *" pattern="[0-9]{10,12}" class="w-full border-2 p-3 rounded-2xl font-bold text-sm" required>
+        </div>
+        <select id="paymentType" class="w-full border-2 p-3 rounded-2xl font-bold text-sm">
+          <option value="PREPAID">Online Payment (UPI QR)</option>
+          <option value="COD">Cash on Delivery (COD)</option>
+        </select>
+        <div>
+          <button type="button" id="gpsBtn" onclick="detectLocation()" class="w-full bg-sky-50 border-2 border-sky-200 text-sky-700 font-extrabold py-2.5 rounded-2xl text-xs mb-2">
+            <i class="fa-solid fa-location-crosshairs mr-1"></i> Auto-Fill Current GPS Location
+          </button>
+          <textarea id="address" rows="3" placeholder="Full Delivery Address (Door No, Street, Area, Pincode) *" class="w-full border-2 p-3 rounded-2xl font-bold text-sm" required></textarea>
+        </div>
+        <input type="text" id="remarks" placeholder="Remarks / Notes (Optional)" class="w-full border-2 p-3 rounded-2xl font-bold text-sm">
+        <input type="file" id="rxFile" accept="image/*,.pdf" class="w-full text-xs border-2 p-2 rounded-2xl bg-slate-50">
+        <button type="submit" id="submitBtn" class="w-full bg-gradient-to-r from-teal-600 to-sky-600 text-white font-extrabold py-3.5 rounded-2xl shadow-lg">Submit Medicine Order</button>
+      </form>
+    </div>
+
+    <div id="successCard" class="hidden bg-white rounded-3xl shadow-xl p-8 text-center">
+      <i class="fa-solid fa-circle-check text-5xl text-emerald-500 mb-2"></i>
+      <h2 class="text-xl font-extrabold">Order Received!</h2>
+      <div id="resOrderId" class="text-2xl font-extrabold text-teal-700 my-3 bg-teal-50 py-2 rounded-2xl border border-teal-200"></div>
+      <a id="trackBtn" href="#" class="block w-full bg-gradient-to-r from-teal-600 to-sky-600 text-white font-extrabold py-3.5 rounded-2xl shadow-lg">Track Live Status</a>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    window.onload = () => {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('m')) document.getElementById('mobile').value = p.get('m');
+      if (p.get('nf')) document.getElementById('nfNumber').value = p.get('nf');
+      if (p.get('n')) document.getElementById('patientName').value = p.get('n');
+    };
+    function detectLocation() {
+      if (!navigator.geolocation) return;
+      const b = document.getElementById('gpsBtn'); b.innerText = 'Fetching GPS...';
+      navigator.geolocation.getCurrentPosition(async pos => {
+        try { const d = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`)).json(); if (d.display_name) document.getElementById('address').value = d.display_name; } catch (e) {}
+        b.innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i> Auto-Fill Current GPS Location';
+      }, () => b.innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i> Auto-Fill Current GPS Location');
+    }
+    async function handleSelfOrder(e) {
+      e.preventDefault(); const b = document.getElementById('submitBtn'); b.disabled = true; b.innerText = 'Submitting...';
+      try {
+        const payload = {
+          nfNumber: document.getElementById('nfNumber').value.trim(), patientName: document.getElementById('patientName').value.trim(),
+          mobile: document.getElementById('mobile').value.trim(), alternateMobile: document.getElementById('altMobile').value.trim(),
+          daysOfMeds: document.getElementById('daysOfMeds').value, paymentType: document.getElementById('paymentType').value,
+          address: document.getElementById('address').value.trim(), receptionRemarks: document.getElementById('remarks').value.trim()
+        };
+        const f = document.getElementById('rxFile');
+        if (f.files.length > 0) { payload.fileBase64 = await fileToBase64(f.files[0]); payload.fileName = f.files[0].name; }
+        const res = await apiCall('publicSubmitOrder', payload);
+        if (res.success) {
+          document.getElementById('orderCard').classList.add('hidden');
+          document.getElementById('successCard').classList.remove('hidden');
+          document.getElementById('resOrderId').innerText = res.orderId;
+          document.getElementById('trackBtn').href = 'track.html?c=' + res.code;
+        } else Swal.fire('Error', res.message, 'error');
+      } finally { b.disabled = false; b.innerText = 'Submit Medicine Order'; }
+    }
+  </script>
+</body>
+</html>
