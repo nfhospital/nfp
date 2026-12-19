@@ -90,7 +90,12 @@
         const res = await apiCall('publicGetAddress', { code, reqCode });
         document.getElementById('loadingBox').classList.add('hidden');
         if (!res.success) return showErr(res.message);
-
+if (res.alreadySubmitted) {
+  document.getElementById('doneBox').classList.remove('hidden');
+  document.getElementById('doneMsg').innerText =
+    'Your delivery address for ' + res.order.orderId + ' has already been submitted. If you need any changes, please contact our hospital reception.';
+  return;
+}
         document.getElementById('addrCard').classList.remove('hidden');
         document.getElementById('oId').innerText = res.order.orderId;
         document.getElementById('nfBadge').innerText = res.order.nfNumber ? ('NF: ' + res.order.nfNumber) : '';
