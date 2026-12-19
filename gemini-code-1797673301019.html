@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Online Payment</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: linear-gradient(135deg, #eef2ff 0%, #f0fdfa 100%); }
+    .grad-header { background: linear-gradient(135deg, #4f46e5 0%, #078c80 100%); }
+  </style>
+</head>
+<body class="min-h-screen pb-10 text-slate-800">
+
+  <header class="grad-header text-white p-5 rounded-b-3xl shadow-lg">
+    <div class="max-w-md mx-auto flex items-center gap-3">
+      <img src="logo.png" alt="Logo" onerror="this.style.display='none'" class="w-12 h-12 rounded-2xl bg-white p-1.5 object-contain shadow-md">
+      <div>
+        <h1 class="text-base font-extrabold tracking-tight">NEURO FOUNDATION HOSPITAL</h1>
+        <p class="text-xs text-indigo-100 font-semibold">Secure Pharmacy Payment</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="p-4 max-w-md mx-auto -mt-3">
+    <div id="loadingBox" class="bg-white rounded-3xl shadow-md p-10 text-center">
+      <i class="fa-solid fa-circle-notch fa-spin text-3xl text-indigo-600"></i>
+    </div>
+
+    <div id="errorBox" class="hidden bg-white rounded-3xl shadow-md p-8 text-center border-t-4 border-rose-500">
+      <i class="fa-solid fa-lock text-4xl text-rose-500 mb-2"></i>
+      <h2 class="font-extrabold text-lg">Invalid Payment Link</h2>
+      <p id="errMsg" class="text-xs text-slate-500 mt-1"></p>
+    </div>
+
+    <div id="payCard" class="hidden bg-white rounded-3xl shadow-xl p-5 space-y-4">
+      <div class="flex justify-between items-start">
+        <div>
+          <span id="oId" class="text-[11px] font-extrabold bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full"></span>
+          <h2 id="pName" class="text-lg font-extrabold text-slate-800 mt-1"></h2>
+        </div>
+        <span id="modeBadge" class="text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase bg-purple-100 text-purple-700"></span>
+      </div>
+
+      <div class="bg-slate-50 p-4 rounded-2xl border text-sm font-bold space-y-1.5">
+        <div class="flex justify-between text-slate-500"><span>Medicine Bill</span><span id="bMed"></span></div>
+        <div class="flex justify-between text-slate-500"><span>Courier Charges</span><span id="bCour"></span></div>
+        <div class="flex justify-between text-xl font-extrabold border-t pt-2 mt-1 text-teal-700">
+          <span>Total Payable</span><span id="bTotal"></span>
+        </div>
+      </div>
+
+      <!-- COD -->
+      <div id="codView" class="hidden bg-amber-50 border border-amber-200 p-4 rounded-2xl text-center">
+        <i class="fa-solid fa-hand-holding-dollar text-3xl text-amber-600 mb-1"></i>
+        <div class="font-extrabold text-amber-900">Cash on Delivery (COD)</div>
+        <p class="text-xs font-semibold text-amber-800 mt-1">No online payment needed. Please pay directly to the courier agent at delivery.</p>
+      </div>
+
+      <!-- PAID -->
+      <div id="paidView" class="hidden bg-emerald-50 border border-emerald-200 p-5 rounded-2xl text-center">
+        <i class="fa-solid fa-circle-check text-4xl text-emerald-500 mb-1"></i>
+        <div class="font-extrabold text-emerald-800 text-base">Payment Received!</div>
+        <div id="paidRef" class="text-xs font-bold text-slate-500 mt-1"></div>
+      </div>
+
+      <!-- VERIFICATION PENDING -->
+      <div id="verifyView" class="hidden bg-amber-50 border border-amber-200 p-5 rounded-2xl text-center">
+        <i class="fa-solid fa-clock text-3xl text-amber-500 mb-1"></i>
+        <div class="font-extrabold text-amber-900">Verification in Progress</div>
+        <div id="verifyRef" class="text-xs font-bold text-slate-600 mt-1"></div>
+      </div>
+
+      <!-- PLUG-AND-PLAY GATEWAY BUTTON (Auto-appears when Razorpay API is added in Settings) -->
+      <div id="gatewayView" class="hidden">
+        <a id="gwBtn" href="#" class="block w-full text-center bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-extrabold py-3.5 rounded-2xl shadow-lg">
+          <i class="fa-solid fa-bolt mr-1"></i> Pay Instantly via Razorpay (UPI / Card)
+        </a>
+      </div>
+
+      <!-- QR-ONLY + COPY UPI (100% Error-Free) -->
+      <div id="upiView" class="hidden space-y-4">
+        <div class="text-center bg-gradient-to-b from-indigo-50/70 to-teal-50/50 p-4 rounded-2xl border border-indigo-100">
+          <div class="text-[11px] font-extrabold text-indigo-700 uppercase mb-2">Scan Merchant UPI QR</div>
+          <div id="qrCanvas" class="inline-block p-3 bg-white rounded-2xl border shadow-sm"></div>
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <button onclick="copyText(merchantUpi, 'UPI ID Copied!')" class="bg-white border-2 border-indigo-200 px-3 py-1.5 rounded-xl text-xs font-extrabold text-indigo-700 shadow-sm">
+              <i class="fa-regular fa-copy mr-1"></i> Copy UPI ID
+            </button>
+            <button onclick="copyText(exactAmt, 'Amount Copied!')" class="bg-white border-2 border-teal-200 px-3 py-1.5 rounded-xl text-xs font-extrabold text-teal-700 shadow-sm">
+              <i class="fa-solid fa-indian-rupee-sign mr-1"></i> Copy Amount
+            </button>
+          </div>
+          <div id="upiIdLabel" class="text-[11px] font-bold text-slate-500 mt-2"></div>
+        </div>
+
+        <form onsubmit="submitProof(event)" class="pt-3 border-t space-y-2.5">
+          <div class="text-xs font-extrabold text-slate-700 uppercase">After Paying, Submit UTR Number</div>
+          <input type="text" id="utrInput" placeholder="Enter 12-digit UTR / Transaction ID *" class="w-full border-2 p-3 rounded-2xl font-bold uppercase text-sm outline-none focus:border-teal-600" required>
+          <input type="file" id="proofFile" accept="image/*" class="w-full text-xs border-2 p-2 rounded-2xl bg-slate-50">
+          <button type="submit" id="proofBtn" class="w-full bg-gradient-to-r from-teal-600 to-emerald-600 text-white font-extrabold py-3.5 rounded-2xl shadow-lg">Submit UTR & Confirm Payment</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    let code = "", merchantUpi = "", exactAmt = "";
+
+    window.onload = async () => {
+      code = new URLSearchParams(window.location.search).get('c') || '';
+      if (!code) return showErr('Missing security code.');
+      const res = await apiCall('publicGetPayment', { code });
+      document.getElementById('loadingBox').classList.add('hidden');
+      if (!res.success) return showErr(res.message);
+
+      const o = res.order, h = res.hospital;
+      merchantUpi = h.upiId; exactAmt = o.totalAmount.toFixed(2);
+      document.getElementById('payCard').classList.remove('hidden');
+      document.getElementById('oId').innerText = o.orderId;
+      document.getElementById('pName').innerText = o.patientName;
+      document.getElementById('modeBadge').innerText = o.paymentType;
+      document.getElementById('bMed').innerText = '₹' + o.medBill.toFixed(2);
+      document.getElementById('bCour').innerText = '₹' + o.courierBill.toFixed(2);
+      document.getElementById('bTotal').innerText = '₹' + exactAmt;
+
+      if (o.paymentType === 'COD') document.getElementById('codView').classList.remove('hidden');
+      else if (o.paymentStatus === 'Received') { document.getElementById('paidView').classList.remove('hidden'); document.getElementById('paidRef').innerText = 'Ref: ' + (o.transactionId || 'Verified'); }
+      else if (o.paymentStatus === 'Verification Pending') { document.getElementById('verifyView').classList.remove('hidden'); document.getElementById('verifyRef').innerText = 'UTR: ' + o.transactionId; }
+      else if (o.totalAmount > 0) {
+        if (o.gatewayUrl) {
+          document.getElementById('gatewayView').classList.remove('hidden');
+          document.getElementById('gwBtn').href = o.gatewayUrl;
+        }
+        document.getElementById('upiView').classList.remove('hidden');
+        document.getElementById('upiIdLabel').innerText = h.upiId;
+        const upiUri = `upi://pay?pa=${encodeURIComponent(h.upiId)}&pn=${encodeURIComponent(h.upiPayeeName)}&am=${exactAmt}&cu=INR&tn=${encodeURIComponent(o.orderId)}`;
+        new QRCode(document.getElementById('qrCanvas'), { text: upiUri, width: 185, height: 185 });
+      }
+    };
+
+    function copyText(txt, msg) { navigator.clipboard.writeText(txt); Swal.fire({ toast: true, position: 'top', icon: 'success', title: msg, showConfirmButton: false, timer: 1200 }); }
+
+    async function submitProof(e) {
+      e.preventDefault();
+      const btn = document.getElementById('proofBtn'); btn.disabled = true; btn.innerText = 'Submitting...';
+      try {
+        const payload = { code, transactionId: document.getElementById('utrInput').value.trim() };
+        const f = document.getElementById('proofFile');
+        if (f.files.length > 0) payload.proofBase64 = await fileToBase64(f.files[0]);
+        const res = await apiCall('publicSubmitPaymentProof', payload);
+        if (res.success) Swal.fire('Submitted!', res.message, 'success').then(() => location.reload());
+        else Swal.fire('Error', res.message, 'error');
+      } finally { btn.disabled = false; btn.innerText = 'Submit UTR & Confirm Payment'; }
+    }
+
+    function showErr(m) { document.getElementById('loadingBox').classList.add('hidden'); document.getElementById('errorBox').classList.remove('hidden'); document.getElementById('errMsg').innerText = m; }
+  </script>
+</body>
+</html>
