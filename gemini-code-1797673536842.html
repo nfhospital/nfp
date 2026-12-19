@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Confirm Delivery Address</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 100%); }
+    .grad-header { background: linear-gradient(135deg, #0284c7 0%, #078c80 100%); }
+  </style>
+</head>
+<body class="min-h-screen pb-10 text-slate-800">
+
+  <header class="grad-header text-white p-5 rounded-b-3xl shadow-lg">
+    <div class="max-w-md mx-auto flex items-center gap-3">
+      <img src="logo.png" alt="Logo" onerror="this.style.display='none'" class="w-12 h-12 rounded-2xl bg-white p-1.5 object-contain shadow-md">
+      <div>
+        <h1 class="text-base font-extrabold">NEURO FOUNDATION HOSPITAL</h1>
+        <p class="text-xs text-sky-100 font-semibold">Confirm Delivery Address</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="p-4 max-w-md mx-auto -mt-3">
+    <div id="loadingBox" class="bg-white rounded-3xl shadow-md p-10 text-center"><i class="fa-solid fa-circle-notch fa-spin text-3xl text-teal-600"></i></div>
+    <div id="errorBox" class="hidden bg-white rounded-3xl shadow-md p-8 text-center border-t-4 border-rose-500">
+      <i class="fa-solid fa-lock text-4xl text-rose-500 mb-2"></i><h2 class="font-extrabold">Invalid Link</h2><p id="errMsg" class="text-xs text-slate-500"></p>
+    </div>
+
+    <div id="addrCard" class="hidden bg-white rounded-3xl shadow-xl p-6 space-y-4">
+      <div>
+        <span id="oId" class="text-[11px] font-extrabold bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded-full"></span>
+        <h2 id="pName" class="text-lg font-extrabold text-slate-800 mt-1"></h2>
+      </div>
+      <button type="button" id="gpsBtn" onclick="detectLocation()" class="w-full bg-sky-50 border-2 border-sky-200 text-sky-700 font-extrabold py-3 rounded-2xl text-xs hover:bg-sky-100">
+        <i class="fa-solid fa-location-crosshairs mr-1"></i> Use My Current GPS Location
+      </button>
+      <form onsubmit="saveAddress(event)" class="space-y-3">
+        <input type="tel" id="mobile" placeholder="Primary Mobile *" pattern="[0-9]{10,12}" class="w-full border-2 p-3 rounded-2xl font-bold text-sm" required>
+        <input type="tel" id="altMobile" placeholder="Alternate Mobile *" pattern="[0-9]{10,12}" class="w-full border-2 p-3 rounded-2xl font-bold text-sm" required>
+        <textarea id="address" rows="4" placeholder="Full Delivery Address *" class="w-full border-2 p-3 rounded-2xl font-bold text-sm" required></textarea>
+        <button type="submit" id="saveBtn" class="w-full bg-gradient-to-r from-teal-600 to-sky-600 text-white font-extrabold py-3.5 rounded-2xl shadow-lg">Confirm & Save Address</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    let code = "";
+    window.onload = async () => {
+      code = new URLSearchParams(window.location.search).get('c') || '';
+      if (!code) return showErr('Missing code.');
+      const res = await apiCall('publicGetAddress', { code });
+      document.getElementById('loadingBox').classList.add('hidden');
+      if (!res.success) return showErr(res.message);
+      document.getElementById('addrCard').classList.remove('hidden');
+      document.getElementById('oId').innerText = res.order.orderId;
+      document.getElementById('pName').innerText = res.order.patientName;
+      document.getElementById('mobile').value = res.order.mobile || '';
+      document.getElementById('altMobile').value = res.order.alternateMobile || '';
+      document.getElementById('address').value = res.order.address || '';
+    };
+    function detectLocation() {
+      if (!navigator.geolocation) return;
+      const b = document.getElementById('gpsBtn'); b.innerText = 'Fetching GPS...';
+      navigator.geolocation.getCurrentPosition(async pos => {
+        try { const d = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`)).json(); if (d.display_name) document.getElementById('address').value = d.display_name; } catch (e) {}
+        b.innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i> Use My Current GPS Location';
+      }, () => b.innerHTML = '<i class="fa-solid fa-location-crosshairs mr-1"></i> Use My Current GPS Location');
+    }
+    async function saveAddress(e) {
+      e.preventDefault(); const b = document.getElementById('saveBtn'); b.disabled = true; b.innerText = 'Saving...';
+      const res = await apiCall('publicUpdateAddress', { code, mobile: document.getElementById('mobile').value.trim(), alternateMobile: document.getElementById('altMobile').value.trim(), address: document.getElementById('address').value.trim() });
+      Swal.fire(res.success ? 'Saved!' : 'Error', res.message, res.success ? 'success' : 'error');
+      b.disabled = false; b.innerText = 'Confirm & Save Address';
+    }
+    function showErr(m) { document.getElementById('loadingBox').classList.add('hidden'); document.getElementById('errorBox').classList.remove('hidden'); document.getElementById('errMsg').innerText = m; }
+  </script>
+</body>
+</html>
