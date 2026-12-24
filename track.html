@@ -49,11 +49,47 @@
         </div>
 
         <div id="courierBox" class="hidden bg-sky-50 border border-sky-200 p-3.5 rounded-2xl">
-          <div class="text-[10px] font-extrabold text-sky-600 uppercase">Courier & Tracking</div>
-          <div id="cName" class="font-extrabold text-sm text-slate-800 mt-0.5"></div>
-          <div id="cAwb" class="font-bold text-xs text-slate-600"></div>
-          <a id="cLink" href="#" target="_blank" class="hidden mt-2.5 inline-block bg-sky-600 text-white px-4 py-1.5 rounded-xl text-xs font-extrabold shadow">Track Shipment Live →</a>
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-extrabold text-sky-600 uppercase">Courier & Tracking</div>
+              <div id="cName" class="font-extrabold text-sm text-slate-800 mt-0.5"></div>
+              <div id="cAwb" class="font-bold text-xs text-slate-600"></div>
+            </div>
+            <button id="copyAwbBtn" type="button" onclick="copyAwb()" class="shrink-0 bg-white border border-sky-200 text-sky-700 active:scale-95 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold shadow-sm">
+              <i class="fa-regular fa-copy mr-1"></i>Copy AWB
+            </button>
+          </div>
+
+          <a id="cLink" href="#" target="_blank" rel="noopener" class="hidden mt-3 w-full text-center bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold shadow flex items-center justify-center gap-2">
+            <i class="fa-solid fa-location-crosshairs"></i>
+            <span id="cLinkText">Track Shipment Live →</span>
+          </a>
+
+          <div id="indiaPostExtras" class="hidden mt-2 space-y-2">
+            <p class="text-[10px] text-slate-500 font-semibold text-center">No captcha or tracking number entry needed</p>
+            <div class="grid grid-cols-2 gap-2">
+              <a id="cAltLink" href="#" target="_blank" rel="noopener" class="text-center bg-white border border-slate-200 text-slate-700 px-2.5 py-1.5 rounded-xl text-[11px] font-bold">
+                <i class="fa-solid fa-box-open text-teal-600 mr-1"></i>Alt Tracker
+              </a>
+              <a id="cOfficialLink" href="#" target="_blank" rel="noopener" class="text-center bg-white border border-slate-200 text-slate-700 px-2.5 py-1.5 rounded-xl text-[11px] font-bold">
+                <i class="fa-solid fa-building-columns text-rose-600 mr-1"></i>Official Post
+              </a>
+            </div>
+          </div>
         </div>
+      </div>
+
+      <!-- Future-ready: Live India Post API Timeline (auto-activates when INDIAPOST_PROXY_URL is set) -->
+      <div id="livePostCard" class="hidden bg-white rounded-3xl shadow-xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-extrabold text-xs text-slate-500 uppercase tracking-wider">
+            <i class="fa-solid fa-truck-fast text-sky-600 mr-1"></i> Live Courier Movement
+          </h3>
+          <button type="button" onclick="loadLiveIndiaPost(currentAwb)" class="text-[11px] font-extrabold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-lg">
+            <i class="fa-solid fa-rotate-right mr-1"></i>Refresh
+          </button>
+        </div>
+        <div id="livePostBody" class="text-xs text-slate-500 font-semibold"></div>
       </div>
 
       <div class="bg-white rounded-3xl shadow-xl p-5">
@@ -65,6 +101,94 @@
 
   <script src="config.js"></script>
   <script>
+    // Production India Post proxy ready aanathum URL podunga (e.g. 'https://track.neurofoundation.in')
+    // Empty-aa iruntha automatic-aa 1-click No-Captcha fallback button work aagum.
+    const INDIAPOST_PROXY_URL = '';
+
+    let currentAwb = '';
+
+    function isIndiaPostOrder(courierName, awb) {
+      return /india\s*post|indian\s*post|speed\s*post|registered\s*post|ems/i.test(courierName || '') ||
+        /^[A-Z]{2}\d{9}IN$/i.test((awb || '').trim());
+    }
+
+    function formatIst(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return String(ts);
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', hour12: true
+      });
+    }
+
+    async function copyAwb() {
+      if (!currentAwb) return;
+      const btn = document.getElementById('copyAwbBtn');
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(currentAwb);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = currentAwb;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        btn.innerHTML = '<i class="fa-solid fa-check text-emerald-600 mr-1"></i>Copied!';
+        setTimeout(() => { btn.innerHTML = '<i class="fa-regular fa-copy mr-1"></i>Copy AWB'; }, 2000);
+      } catch (e) {
+        btn.innerHTML = 'Copy Failed';
+      }
+    }
+
+    async function loadLiveIndiaPost(awb) {
+      if (!INDIAPOST_PROXY_URL || !awb) return;
+      const card = document.getElementById('livePostCard');
+      const body = document.getElementById('livePostBody');
+      card.classList.remove('hidden');
+      body.innerHTML = '<div class="py-4 text-center"><i class="fa-solid fa-circle-notch fa-spin text-sky-600 mr-1.5"></i>Fetching live India Post status...</div>';
+
+      try {
+        const res = await fetch(`${INDIAPOST_PROXY_URL.replace(/\/$/, '')}/api/track/${encodeURIComponent(awb)}`);
+        const json = await res.json();
+        if (!res.ok || !json.success || !json.data) {
+          throw new Error(json.message || 'Status not yet updated by India Post.');
+        }
+
+        const d = json.data;
+        const events = Array.isArray(d.history) ? [...d.history].reverse() : [];
+        const routeLine = [d.origin, d.destination].filter(Boolean).join(' → ');
+
+        body.innerHTML = `
+          <div class="bg-teal-50 border border-teal-200 rounded-2xl p-3 mb-4">
+            <div class="text-[10px] font-extrabold text-teal-600 uppercase">Current Postal Status</div>
+            <div class="font-extrabold text-sm text-teal-900 mt-0.5">${esc(d.currentStatus || 'In Transit')}</div>
+            ${routeLine ? `<div class="text-[11px] font-bold text-slate-600 mt-1"><i class="fa-solid fa-map-pin text-teal-600 mr-1"></i>${esc(routeLine)}</div>` : ''}
+            ${d.estimatedDelivery ? `<div class="text-[11px] font-bold text-slate-500 mt-0.5">Est. Delivery: ${esc(d.estimatedDelivery)}</div>` : ''}
+          </div>
+          ${events.length ? `
+            <div class="relative border-l-2 border-sky-400 ml-3 space-y-4 pl-5">
+              ${events.map((ev, idx) => `
+                <div class="relative">
+                  <span class="absolute -left-[29px] top-0.5 w-3.5 h-3.5 rounded-full border-2 border-white shadow ${idx === 0 ? 'bg-sky-600 ring-4 ring-sky-100' : 'bg-slate-400'}"></span>
+                  <div class="font-extrabold text-xs ${idx === 0 ? 'text-sky-700' : 'text-slate-800'}">${esc(ev.status || '-')}</div>
+                  ${ev.location ? `<div class="text-[11px] font-bold text-slate-600">${esc(ev.location)}</div>` : ''}
+                  <div class="text-[10px] font-bold text-slate-400">${esc(formatIst(ev.timestamp))}</div>
+                </div>
+              `).join('')}
+            </div>` : '<p class="text-xs text-slate-500">Booking recorded. First scan update will appear shortly.</p>'}`;
+      } catch (err) {
+        body.innerHTML = `<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3 text-xs font-bold">
+          Live feed unavailable right now (${esc(err.message)}). Tap <b>Track Live</b> above to check directly.
+        </div>`;
+      }
+    }
+
     window.onload = async () => {
       const code = new URLSearchParams(window.location.search).get('c') || '';
       if (!code) return showErr('Missing security code.');
@@ -88,13 +212,34 @@
         document.getElementById('payModeText').innerText = o.paymentType === 'COD' ? 'Cash on Delivery (Pay at Delivery)' : `Prepaid (${o.paymentStatus})`;
         document.getElementById('payAmtText').innerText = '₹' + o.totalAmount.toFixed(2);
       }
+
       if (o.courierName && o.trackingNo) {
+        currentAwb = String(o.trackingNo).trim().toUpperCase();
         document.getElementById('courierBox').classList.remove('hidden');
         document.getElementById('cName').innerText = o.courierName;
-        document.getElementById('cAwb').innerText = 'AWB: ' + o.trackingNo;
-        const base = COURIER_MASTER[o.courierName] || '';
-        if (base) { const lk = document.getElementById('cLink'); lk.href = base + encodeURIComponent(o.trackingNo); lk.classList.remove('hidden'); }
+        document.getElementById('cAwb').innerText = 'AWB: ' + currentAwb;
+
+        const lk = document.getElementById('cLink');
+        const lkText = document.getElementById('cLinkText');
+        const base = (typeof COURIER_MASTER !== 'undefined' && COURIER_MASTER[o.courierName]) || '';
+
+        if (isIndiaPostOrder(o.courierName, currentAwb)) {
+          lk.href = 'https://t.17track.net/en#nums=' + encodeURIComponent(currentAwb);
+          lkText.innerText = 'Track Live (1-Click, No Captcha) →';
+          lk.classList.remove('hidden');
+
+          document.getElementById('cAltLink').href = 'https://parcelsapp.com/en/tracking/' + encodeURIComponent(currentAwb);
+          document.getElementById('cOfficialLink').href = base ? (base + encodeURIComponent(currentAwb)) : 'https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx';
+          document.getElementById('indiaPostExtras').classList.remove('hidden');
+
+          if (INDIAPOST_PROXY_URL) loadLiveIndiaPost(currentAwb);
+        } else if (base) {
+          lk.href = base + encodeURIComponent(currentAwb);
+          lkText.innerText = 'Track Shipment Live →';
+          lk.classList.remove('hidden');
+        }
       }
+
       document.getElementById('timelineContainer').innerHTML = (res.timeline || []).map((t, i, arr) => `
         <div class="relative">
           <span class="absolute -left-[29px] top-0.5 w-4 h-4 rounded-full border-2 border-white shadow ${i === arr.length - 1 ? 'bg-teal-600 ring-4 ring-teal-100' : 'bg-emerald-500'}"></span>
@@ -103,7 +248,12 @@
           ${t.remarks ? `<div class="text-xs text-slate-600 font-semibold mt-1 bg-slate-50 p-2 rounded-xl border">${esc(t.remarks)}</div>` : ''}
         </div>`).join('');
     };
-    function showErr(m) { document.getElementById('loadingBox').classList.add('hidden'); document.getElementById('errorBox').classList.remove('hidden'); document.getElementById('errMsg').innerText = m; }
+
+    function showErr(m) {
+      document.getElementById('loadingBox').classList.add('hidden');
+      document.getElementById('errorBox').classList.remove('hidden');
+      document.getElementById('errMsg').innerText = m;
+    }
   </script>
 </body>
 </html>
