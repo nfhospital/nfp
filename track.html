@@ -224,11 +224,11 @@
         const base = (typeof COURIER_MASTER !== 'undefined' && COURIER_MASTER[o.courierName]) || '';
 
         if (isIndiaPostOrder(o.courierName, currentAwb)) {
-          lk.href = 'https://t.17track.net/en#nums=' + encodeURIComponent(currentAwb);
+          lk.href = 'https://track.aftership.com/india-post/' + encodeURIComponent(currentAwb);
           lkText.innerText = 'Track Live (1-Click, No Captcha) →';
           lk.classList.remove('hidden');
 
-          document.getElementById('cAltLink').href = 'https://parcelsapp.com/en/tracking/' + encodeURIComponent(currentAwb);
+          document.getElementById('cAltLink').href = 'https://www.trackingmore.com/track/en/' + encodeURIComponent(currentAwb) + '?express=india-post';
           document.getElementById('cOfficialLink').href = base ? (base + encodeURIComponent(currentAwb)) : 'https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx';
           document.getElementById('indiaPostExtras').classList.remove('hidden');
 
